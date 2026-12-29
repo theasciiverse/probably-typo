@@ -189,11 +189,11 @@ ENGLISH = {
 
 ENGLISH_OPERATIONS = """\
 Type: find commands and goods
-Up/Down: move the cursor; while you
-  type, only between what matches
-Left/Right: the shop, or this panel
+Up/Down: move the cursor; while
+  you type, only between matches
+Left/Right: the shop, this panel
 Enter: put it on the table; select
-  what's on the table or for sale
+  goods on the table or for sale
 Esc: clear the search, deselect
 Ctrl+Q: quit
 

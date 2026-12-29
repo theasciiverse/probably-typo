@@ -74,6 +74,11 @@ def look(app: ShopApp, title: str = "") -> str:
     return text
 
 
+def test_controls_keep_their_lines() -> None:
+    for line in lang.ENGLISH_OPERATIONS.splitlines():
+        assert len(line) <= SIDE_WIDTH - 2, line
+
+
 async def test_random_play() -> None:
     for seed, size in enumerate([(100, 30), (80, 24), (WIDTH, 20), (100, 24), (140, 45)]):
         app = ShopApp()
