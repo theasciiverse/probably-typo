@@ -12,7 +12,7 @@ import sys
 
 import lang
 from game import BOTTLE_PRICES, BUY_LINES, CATALOG, LIQUIDS, NAMES, RENT_EVERY, SELL_LINES, Bottle, Customer, Furnace, \
-    Offer, Shop
+    Offer, Shop, credits
 from manual import OPERATIONS, PAGES, RECIPES
 from tui import SIDE_WIDTH, WIDTH, ShopApp, goods_label
 
@@ -47,6 +47,10 @@ def test_same_blanks_and_plain_characters() -> None:
     every = [*lang.ENGLISH.values(), *lang.WANTED.values(), lang.ENGLISH_OPERATIONS, lang.ENGLISH_RECIPES]
     for text in every:
         assert not CHINESE.search(text) and "\u2014" not in text and "\u2013" not in text, text
+
+
+def test_one_credit() -> None:
+    assert [credits(n) for n in (0, 1, 2)] == ["0 credits", "1 credit", "2 credits"]
 
 
 def test_customers_fit_on_one_line() -> None:

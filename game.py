@@ -127,6 +127,8 @@ BOTTLE_PRICES = {750: 1, 2000: 2}
 
 def credits(amount: int) -> str:
     """钱的写法. 表格里挤,只写"点",见 tui.py."""
+    if english() and amount == 1:
+        return "1 credit"
     return tr("{amount} 信用点").format(amount=amount)
 
 
