@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .claude/
 .DS_Store
+
+# the packaged build
+/build/
+/out/
+/dist/
