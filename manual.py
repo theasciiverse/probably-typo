@@ -1,6 +1,7 @@
 """右边栏的内容. 加一页手册或设置,就往 PAGES 里加一项:(标题, shop -> 文字)."""
 
 from game import Bottle, Command, Furnace, Inside, Item, Offer, Shop, credits
+from lang import ENGLISH_OPERATIONS, ENGLISH_RECIPES, capital, english, tr
 
 GOODS = {
     "battery": "熔炉的能源,一节配一块矿石.",
@@ -53,31 +54,42 @@ RECIPES = """\
 
 def _describe_goods(thing: Item | Bottle | Furnace, shop: Shop) -> list[str]:
     if isinstance(thing, Bottle):
-        inside = f"里面:{thing.liquid.name} {thing.ml}ml" if thing.liquid else "里面:空的"
-        return [f"瓶子,容量 {thing.capacity}ml", inside, f"连瓶售价 {credits(thing.price)}"]
+        if thing.liquid:
+            inside = tr("里面:{liquid} {ml}ml").format(liquid=thing.liquid.name, ml=thing.ml)
+        else:
+            inside = tr("里面:{goods}").format(goods=tr("空的"))
+        return [
+            tr("瓶子,容量 {capacity}ml").format(capacity=thing.capacity),
+            inside,
+            tr("连瓶售价 {price}").format(price=credits(thing.price)),
+        ]
     if isinstance(thing, Furnace):
         names = ", ".join(item.name for item in thing.contents)
-        return ["熔炉", f"里面:{names or '空的'}", '配方见"配方"页']
-    return [thing.name, f"售价 {credits(thing.price)},库存 {shop.stock[thing.key]}", GOODS[thing.key]]
+        return [capital(tr("熔炉")), tr("里面:{goods}").format(goods=names or tr("空的")), tr('配方见"配方"页')]
+    return [
+        capital(thing.name),
+        tr("售价 {price},库存 {count}").format(price=credits(thing.price), count=shop.stock[thing.key]),
+        tr(GOODS[thing.key]),
+    ]
 
 
 def describe(shop: Shop) -> str:
     entry = shop.current
     if entry is None:
-        return "光标没有停在东西上."
+        return tr("光标没有停在东西上.")
     if isinstance(entry, Command):
-        lines = [entry.name, COMMANDS[entry.key]]
+        lines = [capital(entry.name), tr(COMMANDS[entry.key])]
     elif isinstance(entry, Offer):
-        lines = [*_describe_goods(entry.item, shop), f"客人要价 {credits(entry.ask)}"]
+        lines = [*_describe_goods(entry.item, shop), tr("客人要价 {ask}").format(ask=credits(entry.ask))]
     elif isinstance(entry, Inside):
-        lines = [f"{entry.item.name},在熔炉里", GOODS[entry.item.key]]
+        lines = [tr("{name},在熔炉里").format(name=capital(entry.item.name)), tr(GOODS[entry.item.key])]
     else:
         lines = _describe_goods(entry, shop)
-    return "\n".join([*lines, "", f"Enter:{shop.enter_action}"])
+    return "\n".join([*lines, "", tr("Enter:{action}").format(action=shop.enter_action)])
 
 
 PAGES = [
     ("说明", describe),
-    ("操作", lambda shop: OPERATIONS),
-    ("配方", lambda shop: RECIPES),
+    ("操作", lambda shop: ENGLISH_OPERATIONS if english() else OPERATIONS),
+    ("配方", lambda shop: ENGLISH_RECIPES if english() else RECIPES),
 ]

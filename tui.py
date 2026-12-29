@@ -8,6 +8,7 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Static
 
 from game import DEAL, PAY, Bottle, Command, Furnace, Inside, Item, Offer, Shop, credits
+from lang import english, tr
 from manual import PAGES
 
 BG = "#14110f"
@@ -37,12 +38,26 @@ def title(text: str) -> Line:
 
 
 def columns(key: str, price: str, stock: str, note: str) -> str:
+    if english():  # 英文的说明比中文长,列就窄一点
+        return f"{pad(key, 13)}{pad(price, 7)}{pad(stock, 7)}{note}"
     return f"{pad(key, 12)}{pad(price, 7)}{pad(stock, 12)}{note}"
+
+
+def beside(name: str, key: str) -> str:
+    """说明列里的名字. 英文名和要打的词一样时不再写一遍."""
+    return "" if name == key else name
 
 
 def points(amount: int) -> str:
     """表格的价格列放不下"信用点",只写"点"."""
-    return f"{amount}点"
+    return tr("{amount}点").format(amount=amount)
+
+
+def offer_note(note: str, price: int) -> str:
+    """客人的货:要价在价格列,这里写店里卖多少."""
+    if english():
+        return ", ".join(filter(None, [note, f"sells {points(price)}"]))
+    return f"{note}  售价 {credits(price)}"
 
 
 def goods_label(entry: Item | Bottle | Furnace | Offer, shop: Shop) -> str:
@@ -50,24 +65,28 @@ def goods_label(entry: Item | Bottle | Furnace | Offer, shop: Shop) -> str:
     if isinstance(thing, Bottle) and thing.liquid:
         # 价格连瓶子一起算,库存列是体积,容量写在说明里
         price, stock = thing.price, f"{thing.ml}ml"
-        note = f"{thing.liquid.name}  容量 {thing.capacity}ml"
+        note = tr("{liquid}  容量 {capacity}ml").format(liquid=thing.liquid.name, capacity=thing.capacity)
     elif isinstance(thing, Bottle):
         # 库存里一样大的空瓶合成一行,库存列是个数;桌上和客人手里的是单个
         count = shop.empty_bottles(thing.capacity) if thing in shop.gear else 1
-        price, stock, note = thing.price, str(count), f"空瓶  容量 {thing.capacity}ml"
+        price, stock = thing.price, str(count)
+        note = tr("空瓶  容量 {capacity}ml").format(capacity=thing.capacity)
     elif isinstance(thing, Furnace):
-        price, stock, note = thing.price, "1", f"{thing.name}  enter 熔炼" if thing.contents else thing.name
+        price, stock, note = thing.price, "1", beside(thing.name, thing.key)
+        if thing.contents:
+            note = tr("{name}  enter 熔炼").format(name=thing.name)
     else:
-        price, stock, note = thing.price, str(shop.stock[thing.key]), thing.name
+        price, stock, note = thing.price, str(shop.stock[thing.key]), beside(thing.name, thing.key)
     if isinstance(entry, Offer):
-        price, note = entry.ask, f"{note}  售价 {credits(thing.price)}"
+        price = entry.ask
+        note = offer_note(note, thing.price)
     return columns(thing.key, points(price), stock, note)
 
 
 def goods_lines(entry: Item | Bottle | Furnace | Inside | Offer, index: int, shop: Shop) -> list[Line]:
     if isinstance(entry, Inside):
         item = entry.item
-        return [(index, row(columns(f"  - {item.key}", points(item.price), "1", item.name), shop.cursor == index))]
+        return [(index, row(columns(f"  - {item.key}", points(item.price), "1", beside(item.name, item.key)), shop.cursor == index))]
     # 库存里同名的东西不算选中
     picked = index < len(shop.upper) and (entry in shop.selected or entry in shop.starred)
     return [(index, row(goods_label(entry, shop), shop.cursor == index, picked))]
@@ -86,7 +105,7 @@ def upper_lines(shop: Shop) -> list[Line]:
     lines: list[Line] = []
     for i, entry in enumerate(shop.upper):
         if i == waiting:
-            lines.append(title("桌面"))
+            lines.append(title(tr("桌面")))
         lines += goods_lines(entry, i, shop)
     return lines
 
@@ -95,7 +114,7 @@ def lower_lines(shop: Shop) -> list[Line]:
     start = len(shop.upper)
     results = shop.results
     if not results:
-        return [title("没有这个东西")]
+        return [title(tr("没有这个东西"))]
     lines: list[Line] = []
     for i, entry in enumerate(results):
         if isinstance(entry, Command):
@@ -132,7 +151,7 @@ class Rows(Static):
             self.first = max(min(self.first, above), below - height + 1)
         self.first = min(self.first, len(lines) - height)
         rest = len(lines) - self.first - height
-        more = Text(f"  ↓ 还有 {rest} 行" if rest else "", style=DIM)
+        more = Text(tr("  ↓ 还有 {rest} 行").format(rest=rest) if rest else "", style=DIM)
         return lines[self.first : self.first + height] + [(None, more)]
 
     def on_resize(self) -> None:
@@ -226,7 +245,9 @@ class ShopApp(App):
     def draw(self) -> None:
         shop = self.shop
         count = sum(shop.stock.values()) + len(shop.gear) + len(shop.table)
-        self.query_one("#status", Static).update(f"第 {shop.day} 天   {credits(shop.money)}   库存 {count} 件")
+        self.query_one("#status", Static).update(
+            tr("第 {day} 天   {money}   库存 {count} 件").format(day=shop.day, money=credits(shop.money), count=count)
+        )
         self.query_one("#note", Static).update(Text(shop.note))
 
         talk = Text()
@@ -234,7 +255,7 @@ class ShopApp(App):
             talk.append(f"{shop.customer.name}\n", style=f"bold {ACCENT}")
             talk.append(f'"{shop.customer.line}"', style=INK)
         else:
-            talk.append("没有客人,可以摆弄桌上的东西." if shop.is_open else "打烊了.", style=DIM)
+            talk.append(tr("没有客人,可以摆弄桌上的东西." if shop.is_open else "打烊了."), style=DIM)
         self.query_one("#talk", Static).update(talk)
 
         self.query_one("#upper", Rows).show(upper_lines(shop))
@@ -250,7 +271,7 @@ class ShopApp(App):
         side = Text()
         for i, (name, _) in enumerate(PAGES):
             mark = ">" if self.side_active and i == self.page else " "
-            side.append(f"{mark} {name}\n", style=ACCENT if i == self.page else DIM)
+            side.append(f"{mark} {tr(name)}\n", style=ACCENT if i == self.page else DIM)
         side.append("\n")
         side.append(PAGES[self.page][1](self.shop), style=INK)
         self.query_one("#side", Static).update(side)

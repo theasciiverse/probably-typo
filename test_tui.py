@@ -7,7 +7,10 @@ import sys
 from game import (
     BEER, CATALOG, COLA, MILK, RENT, RENT_EVERY, WATER, Bottle, Command, Customer, Furnace, Item, Offer, Shop,
 )
+import lang
 from tui import ShopApp
+
+lang.use("zh")  # 这里查的是原来的中文界面;英文的在 test_english.py
 
 ITEMS = {item.key: item for item in CATALOG}
 VERBOSE = "-v" in sys.argv

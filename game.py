@@ -3,18 +3,28 @@
 import random
 from dataclasses import dataclass, field
 
+from lang import english, tr, wanted
+
 
 @dataclass(frozen=True)
 class Item:
     key: str
-    name: str
+    text: str
     price: int  # 液体是每 750ml 的价
+
+    @property
+    def name(self) -> str:
+        return tr(self.text)
 
 
 @dataclass(frozen=True)
 class Command:
     key: str
-    name: str
+    text: str
+
+    @property
+    def name(self) -> str:
+        return tr(self.text).format(rent=credits(RENT))
 
 
 @dataclass(eq=False)
@@ -32,7 +42,9 @@ class Bottle:
 
     @property
     def name(self) -> str:
-        return f"{self.liquid.name} {self.capacity}ml瓶" if self.liquid else f"空瓶 {self.capacity}ml"
+        if self.liquid:
+            return tr("{liquid} {capacity}ml瓶").format(liquid=self.liquid.name, capacity=self.capacity)
+        return tr("空瓶 {capacity}ml").format(capacity=self.capacity)
 
     @property
     def empty_price(self) -> int:
@@ -53,8 +65,11 @@ class Furnace:
 
     contents: list[Item] = field(default_factory=list)
     key = "furnace"
-    name = "熔炉"
     price = 50
+
+    @property
+    def name(self) -> str:
+        return tr("熔炉")
 
 
 @dataclass(frozen=True)
@@ -112,7 +127,7 @@ BOTTLE_PRICES = {750: 1, 2000: 2}
 
 def credits(amount: int) -> str:
     """钱的写法. 表格里挤,只写"点",见 tui.py."""
-    return f"{amount} 信用点"
+    return tr("{amount} 信用点").format(amount=amount)
 
 
 DEAL = Command("deal", "成交")
@@ -122,7 +137,7 @@ CLOSE = Command("close", "关门")
 OPEN = Command("open", "开门")
 RENT = 200
 RENT_EVERY = 7  # 每 7 天开门第一个进来的是房东
-PAY = Command("pay", f"交 {credits(RENT)}")
+PAY = Command("pay", "交 {rent}")
 
 NAMES = ["阿姨", "大爷", "小学生", "外卖员", "程序员", "保安", "隔壁老板"]
 BUY_LINES = ["来个{}.", "有{}吗?我要一个.", "老板,拿个{}.", "急用,{}有没有?"]
@@ -151,6 +166,8 @@ def expand(entries: list) -> list:
 
 def matches(entry: Item | Bottle | Furnace | Inside | Offer | Command, query: str) -> bool:
     target = entry.item if isinstance(entry, (Offer, Inside)) else entry
+    if english():  # 英文名和要打的词几乎一样,只比要打的词
+        return any(key.startswith(query) for key, _ in terms(target))
     return any(key.startswith(query) or query in name for key, name in terms(target))
 
 
@@ -230,12 +247,12 @@ class Shop:
         """当前这一行按 enter 会发生什么,给右边的说明用."""
         entry = self.current
         if isinstance(entry, Inside):
-            return "取出到桌上"
+            return tr("取出到桌上")
         if isinstance(entry, Offer):
-            return "取消选中" if entry in self.starred else "选中"
+            return tr("取消选中" if entry in self.starred else "选中")
         if isinstance(entry, Command):
             return entry.name
-        return self._use_action(entry) if self.cursor < len(self.upper) else "放上桌"
+        return tr(self._use_action(entry) if self.cursor < len(self.upper) else "放上桌")
 
     @property
     def trading(self) -> bool:
@@ -350,13 +367,13 @@ class Shop:
     def _pour(self, source: Bottle, target: Bottle) -> None:
         amount = min(source.ml, target.capacity - target.ml)
         if not source.ml:
-            self.note = "倒出的瓶子是空的."
+            self.note = tr("倒出的瓶子是空的.")
         elif target.liquid not in (None, source.liquid):
-            self.note = "两种液体不能混."
+            self.note = tr("两种液体不能混.")
         elif not amount:
-            self.note = "接的瓶子满了."
+            self.note = tr("接的瓶子满了.")
         else:
-            self.note = f"倒了 {amount}ml {source.liquid.name}."
+            self.note = tr("倒了 {amount}ml {liquid}.").format(amount=amount, liquid=source.liquid.name)
             target.liquid = source.liquid
             target.ml += amount
             source.ml -= amount
@@ -366,7 +383,7 @@ class Shop:
     def _load(self, furnace: Furnace) -> None:
         solids = [thing for thing in self.selected if isinstance(thing, Item)]
         if len(solids) < len(self.selected):
-            self.note = "只有固体能放进熔炉."
+            self.note = tr("只有固体能放进熔炉.")
         for item in solids:
             self.table.remove(item)
             furnace.contents.append(item)
@@ -375,13 +392,13 @@ class Shop:
     def _smelt(self, furnace: Furnace) -> None:
         count = min(furnace.contents.count(ORE), furnace.contents.count(BATTERY))
         if not count:
-            self.note = "要有矿石和电池才能熔炼."
+            self.note = tr("要有矿石和电池才能熔炼.")
             return
         for _ in range(count):
             furnace.contents.remove(ORE)
             furnace.contents.remove(BATTERY)
             furnace.contents.append(INGOT)
-        self.note = f"炼出 {count} 块{INGOT.name}."
+        self.note = tr("炼出 {count} 块{ingot}.").format(count=count, ingot=INGOT.name)
 
     def _take_out(self, inside: Inside) -> None:
         inside.machine.contents.remove(inside.item)
@@ -419,10 +436,10 @@ class Shop:
             self.deal()
         elif command is NEXT:
             if self.customer:
-                self.note = f"{self.customer.name}走了."
+                self.note = tr("{name}走了.").format(name=self.customer.name)
             self._next_customer()
         elif command is NO:
-            self.note = f"{self.customer.name}走了."
+            self.note = tr("{name}走了.").format(name=self.customer.name)
             self.customer = None
             self.starred = []
         elif command is CLOSE:
@@ -438,7 +455,9 @@ class Shop:
         self.table = []
         self.selected = []
         self.starred = []
-        self.note = f"第 {self.day} 天打烊. 进账 {credits(self.earned)},支出 {credits(self.spent)}."
+        self.note = tr("第 {day} 天打烊. 进账 {earned},支出 {spent}.").format(
+            day=self.day, earned=credits(self.earned), spent=credits(self.spent)
+        )
 
     def _open(self) -> None:
         self.day += 1
@@ -448,18 +467,18 @@ class Shop:
         if self.day % RENT_EVERY:
             self._next_customer()
         else:
-            self.customer = Customer("房东", f"七天到了. 租金 {credits(RENT)}.", rent=RENT)
+            self.customer = Customer(tr("房东"), tr("七天到了. 租金 {rent}.").format(rent=credits(RENT)), rent=RENT)
             self.clear_query()
 
     def _put_on_table(self, thing: Item | Bottle | Furnace) -> None:
         if not self.is_open:
-            self.note = "打烊了."
+            self.note = tr("打烊了.")
         elif not isinstance(thing, Item):
             self.note = ""
             self.gear.remove(thing)
             self.table.append(thing)
         elif self.stock[thing.key] == 0:
-            self.note = f"{thing.name}没货了."
+            self.note = tr("{name}没货了.").format(name=thing.name)
         else:
             self.note = ""
             self.stock[thing.key] -= 1
@@ -491,20 +510,20 @@ class Shop:
             self.earned += thing.price
             self.note = f"+{credits(thing.price)}"
             self.customer.wants = None
-            self.customer.line = "谢了."
+            self.customer.line = tr("谢了.")
         elif self.table:
-            self.note = f"{self.customer.name}:这不是我要的."
+            self.note = tr("{name}:这不是我要的.").format(name=self.customer.name)
         else:
-            self.note = "先把东西放上桌."
+            self.note = tr("先把东西放上桌.")
 
     def _buy_offers(self) -> None:
         offers = self.starred
         total = self.deal_total
         if not offers:
-            self.note = "先选中要收的货."
+            self.note = tr("先选中要收的货.")
             return
         if total > self.money:
-            self.note = "钱不够."
+            self.note = tr("钱不够.")
             return
         self.money -= total
         self.spent += total
@@ -512,34 +531,37 @@ class Shop:
             self._put_back(offer.item)
         self.starred = []
         self.customer.offers = tuple(o for o in self.customer.offers if o not in offers)
-        self.customer.line = "谢了,剩下的还收吗?" if self.customer.offers else "谢了."
-        self.note = f"-{credits(total)}  收下{', '.join(o.item.name for o in offers)}."
+        self.customer.line = tr("谢了,剩下的还收吗?" if self.customer.offers else "谢了.")
+        goods = ", ".join(o.item.name for o in offers)
+        self.note = tr("-{total}  收下{goods}.").format(total=credits(total), goods=goods)
 
     def _pay_rent(self) -> None:
         rent = self.customer.rent
         self.money -= rent  # 钱不够也得交,先欠着
         self.spent += rent
         self.customer.rent = 0
-        self.customer.line = "下个七天再来."
+        self.customer.line = tr("下个七天再来.")
         paid = f"-{credits(rent)}  "
-        self.note = paid + ("交了房租." if self.money >= 0 else f"钱不够,欠着 {credits(-self.money)}.")
+        self.note = paid + (
+            tr("交了房租.") if self.money >= 0 else tr("钱不够,欠着 {debt}.").format(debt=credits(-self.money))
+        )
 
     def _next_customer(self) -> None:
         self.starred = []  # 上一位的货跟人走,桌上自己的东西留着
         leaving = self.customer.name if self.customer else None
-        name = self.rng.choice([n for n in NAMES if n != leaving])
+        name = self.rng.choice([n for n in map(tr, NAMES) if n != leaving])
         if self.rng.random() < 0.6:
             wants, ml = self._pick_wanted()
             # 带上英文名,玩家照着打就能搜到
-            label = f"{ml}ml{wants.name}[{wants.key}]" if ml else f"{wants.name}[{wants.key}]"
-            self.customer = Customer(name, self.rng.choice(BUY_LINES).format(label), wants=wants, ml=ml)
+            label = wanted(wants.key, wants.name, ml)
+            self.customer = Customer(name, tr(self.rng.choice(BUY_LINES)).format(label), wants=wants, ml=ml)
         else:
             # 要价可能比售价还高,收之前得看一眼
             offers = tuple(
                 Offer(thing, max(1, round(thing.price * self.rng.uniform(0.4, 1.1))))
                 for thing in self._pick_goods()
             )
-            self.customer = Customer(name, self.rng.choice(SELL_LINES), offers=offers)
+            self.customer = Customer(name, tr(self.rng.choice(SELL_LINES)), offers=offers)
         self.clear_query()
 
     def _pick_wanted(self) -> tuple[Item, int]:
