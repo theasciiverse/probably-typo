@@ -1,5 +1,8 @@
 """杂货铺的终端界面. 输入框固定在屏幕正中,上下两块各占一半."""
 
+import argparse
+import sys
+
 from rich.cells import cell_len
 from rich.text import Text
 from textual import events
@@ -8,9 +11,11 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Static
 
 from game import DEAL, PAY, Bottle, Command, Furnace, Inside, Item, Offer, Shop, credits
-from lang import english, tr
+from lang import LANGUAGES, english, tr, use
 from manual import PAGES
+from session_log import log, snapshot, start_log
 
+VERSION = "0.1.0"
 BG = "#14110f"
 INK = "#e8dcc8"
 DIM = "#8a7d6b"
@@ -200,8 +205,14 @@ class ShopApp(App):
 
     def on_mount(self) -> None:
         self.draw()
+        log.debug(snapshot(self.shop, self.size))
 
     def on_key(self, event: events.Key) -> None:
+        self.take_key(event)
+        log.debug("key %s", event.key)
+        log.debug(snapshot(self.shop, self.size))
+
+    def take_key(self, event: events.Key) -> None:
         shop = self.shop
         if self.on_side_key(event.key):
             event.stop()
@@ -213,7 +224,9 @@ class ShopApp(App):
         elif event.key == "down":
             shop.move(1)
         elif event.key == "enter":
+            action, day = shop.enter_action if shop.current else "nothing", shop.day
             shop.enter()
+            log.info("enter day=%d money=%d %s: %s", day, shop.money, action, shop.note or "-")
         elif event.key == "backspace":
             shop.backspace()
         elif event.key == "escape":
@@ -289,5 +302,21 @@ class ShopApp(App):
         self.query_one("#side", Static).update(side)
 
 
-if __name__ == "__main__":
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="probably-typo",
+        description="Keep a corner shop with nothing but your keyboard. The game explains itself: press the right arrow.",
+        epilog="Ctrl+Q quits. Every start is a new shop; nothing is saved.",
+    )
+    parser.add_argument("--lang", choices=LANGUAGES, default="en", help="English, or the original Chinese (zh)")
+    parser.add_argument("--version", action="version", version=f"probably_typo {VERSION}")
+    use(parser.parse_args().lang)
+    start_log(VERSION)
+    # Textual 在 Linux 和 macOS 上把画面写到标准错误;改到标准输出,2>file 才只留日志
+    sys.__stderr__ = sys.__stdout__
     ShopApp().run(mouse=False)  # 不接管鼠标,xterm 里才能拖选复制
+    log.info("end")
+
+
+if __name__ == "__main__":
+    main()
