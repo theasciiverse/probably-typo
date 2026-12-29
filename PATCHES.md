@@ -5,7 +5,7 @@ This is the Asciiverse packaging of
 you keep by typing, in Python with Textual (MIT, `LICENSE`). Upstream is the `upstream`
 remote; this build is `main` at 0bf3ce1 (November 2, 2026), version 0.1.0 by its
 `pyproject.toml`, untagged. The `asciiverse` branch carries the changes below. The goods,
-the prices, the customers and the rules are upstream's.
+the prices, the customers and the rules are upstream's, but for the schoolkid below.
 
 ## English
 
@@ -33,6 +33,8 @@ Upstream is in Chinese only.
   which pushed the bottom of the table out of sight in small windows.
 - **`no` means no** (`game.py`): a command typed in full is what Enter does. Before, `no`
   selected the noodles if there were any on the table or for sale.
+- **The schoolkid** (`game.py`) never asks for or sells beer, a lighter or matches.
+  Upstream draws customers and goods at random. Everyone else still can.
 - **Options** (`tui.py`): `--lang`, `--version`, `--help`.
 - **Session log** (`session_log.py`, new): `LOG_LEVEL=info probably-typo 2>typo.log` has
   what each Enter did; `debug` adds keys and the state of the shop. The picture goes to

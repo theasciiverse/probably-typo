@@ -60,6 +60,7 @@ jobs:
           python -m pip install -q -r asciiverse/requirements.txt
           python test_tui.py > chinese.txt & chinese=$!
           python test_english.py
+          python test_schoolkid.py
           wait $chinese || { cat chinese.txt; exit 1; }
       - name: Build
         run: |

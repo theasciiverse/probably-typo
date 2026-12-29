@@ -124,6 +124,9 @@ LIQUIDS = [WATER, COLA, BEER, MILK]
 
 BOTTLE_PRICES = {750: 1, 2000: 2}
 
+# Nothing a schoolkid asks for or sells (ours, not upstream's).
+NOT_FOR_KIDS = {"lighter", "matches", BEER.key}
+
 
 def credits(amount: int) -> str:
     """钱的写法. 表格里挤,只写"点",见 tui.py."""
@@ -141,7 +144,8 @@ RENT = 200
 RENT_EVERY = 7  # 每 7 天开门第一个进来的是房东
 PAY = Command("pay", "交 {rent}")
 
-NAMES = ["阿姨", "大爷", "小学生", "外卖员", "程序员", "保安", "隔壁老板"]
+SCHOOLKID = "小学生"
+NAMES = ["阿姨", "大爷", SCHOOLKID, "外卖员", "程序员", "保安", "隔壁老板"]
 BUY_LINES = ["来个{}.", "有{}吗?我要一个.", "老板,拿个{}.", "急用,{}有没有?"]
 SELL_LINES = ["我这儿有几样东西,你收不收?", "家里清出来的,便宜给你.", "收一件也行,看看?"]
 
@@ -554,8 +558,9 @@ class Shop:
         self.starred = []  # 上一位的货跟人走,桌上自己的东西留着
         leaving = self.customer.name if self.customer else None
         name = self.rng.choice([n for n in map(tr, NAMES) if n != leaving])
+        banned = NOT_FOR_KIDS if name == tr(SCHOOLKID) else set()
         if self.rng.random() < 0.6:
-            wants, ml = self._pick_wanted()
+            wants, ml = self._pick_wanted(banned)
             # 带上英文名,玩家照着打就能搜到
             label = wanted(wants.key, wants.name, ml)
             self.customer = Customer(name, tr(self.rng.choice(BUY_LINES)).format(label), wants=wants, ml=ml)
@@ -563,26 +568,28 @@ class Shop:
             # 要价可能比售价还高,收之前得看一眼
             offers = tuple(
                 Offer(thing, max(1, round(thing.price * self.rng.uniform(0.4, 1.1))))
-                for thing in self._pick_goods()
+                for thing in self._pick_goods(banned)
             )
             self.customer = Customer(name, tr(self.rng.choice(SELL_LINES)), offers=offers)
         self.clear_query()
 
-    def _pick_wanted(self) -> tuple[Item, int]:
+    def _pick_wanted(self, banned: set[str]) -> tuple[Item, int]:
         in_stock = [item for item in CATALOG if self.stock[item.key]]
         in_stock += [t for t in self.table if isinstance(t, Item)]
         in_stock += [t.liquid for t in self.gear + self.table if isinstance(t, Bottle) and t.liquid]
-        pool = in_stock if in_stock and self.rng.random() < 0.85 else CATALOG + LIQUIDS
+        in_stock = [item for item in in_stock if item.key not in banned]
+        everything = [item for item in CATALOG + LIQUIDS if item.key not in banned]
+        pool = in_stock if in_stock and self.rng.random() < 0.85 else everything
         wanted = self.rng.choice(pool)
         return wanted, self.rng.choice(list(BOTTLE_PRICES)) if wanted in LIQUIDS else 0
 
-    def _pick_goods(self) -> list[Item | Bottle]:
+    def _pick_goods(self, banned: set[str]) -> list[Item | Bottle]:
         goods: list[Item | Bottle] = []
-        for item in self.rng.sample(CATALOG, 3):
+        for item in self.rng.sample([item for item in CATALOG if item.key not in banned], 3):
             if self.rng.random() < 0.6:
                 goods.append(item)
                 continue
             capacity = self.rng.choice(list(BOTTLE_PRICES))
-            liquid = self.rng.choice(LIQUIDS + [None])
+            liquid = self.rng.choice([liquid for liquid in LIQUIDS if liquid.key not in banned] + [None])
             goods.append(Bottle(capacity, liquid, capacity if liquid else 0))
         return goods
