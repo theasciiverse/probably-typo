@@ -764,6 +764,16 @@ async def test_long_note_pushes_nothing_out() -> None:
         assert "第 1 天" in rows[0] and "啤酒" in rows[1] and "谢了" in above(app) and "桌面" in above(app), rows
 
 
+async def test_whole_command_beats_goods() -> None:
+    app = ShopApp()
+    async with app.run_test(size=(100, 40)) as pilot:
+        await start(app, pilot, Customer("大爷", "收不收?", offers=(Offer(ITEMS["noodles"], 3),)))
+        await press(pilot, "n", "o", "o")
+        assert app.shop.current is app.shop.offers[0]
+        await press(pilot, "backspace", "enter")
+        assert app.shop.customer is None and not app.shop.starred
+
+
 async def test_random_input_never_breaks() -> None:
     app = ShopApp()
     rng = random.Random(3)

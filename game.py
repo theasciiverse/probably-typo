@@ -424,8 +424,10 @@ class Shop:
     def _reset_cursor(self) -> None:
         upper = self.upper
         if self.query:
+            # 命令打全了就落在命令上,不然 no 会选中桌上的 noodles
+            whole = [i for i, r in enumerate(self.results) if isinstance(r, Command) and r.key == self.query]
             # 搜到上面的物品就先落在上面,否则落在下面第一条结果
-            self.cursor = next(iter(self._upper_hits()), len(upper))
+            self.cursor = len(upper) + whole[0] if whole else next(iter(self._upper_hits()), len(upper))
         elif self.offers:
             self.cursor = 0
         else:
