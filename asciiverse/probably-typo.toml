@@ -36,7 +36,7 @@ rows = 20
 
 [requires]
 utf8 = true
-color = "truecolor"
+color = "256"
 mouse = false
 
 # asciiverse/record-preview.py
