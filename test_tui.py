@@ -708,12 +708,16 @@ async def test_typing_on_side_goes_back_to_search() -> None:
         assert not app.side_active and app.shop.query == "br" and "bread" in below(app)
 
 
-async def test_narrow_window_hides_side() -> None:
+async def test_narrow_window_swaps_side_in() -> None:
     app = ShopApp()
     async with app.run_test(size=(80, 24)) as pilot:
         await start(app, pilot, buyer())
-        await press(pilot, "right")
-        assert not app.side_active and not app.query_one("#side").display
+        assert not app.query_one("#side").display and "→ 说明" in screen(app)
+        await press(pilot, "right", "down")
+        assert app.side_active and app.query_one("#side").display and not app.query_one("#left").display
+        assert "打字" in side(app) and "← 回到铺子" in side(app)
+        await press(pilot, "left")
+        assert not app.query_one("#side").display and app.query_one("#left").display
         cursor = app.shop.cursor
         await press(pilot, "down")
         assert app.shop.cursor == cursor + 1
@@ -745,6 +749,19 @@ async def test_small_window_keeps_cursor_on_crowded_table() -> None:
             await press(pilot, "up")
             assert ">" in above(app), screen(app)
             assert "大爷" in above(app) and "第 1 天" in above(app), screen(app)
+
+
+async def test_long_note_pushes_nothing_out() -> None:
+    goods = tuple(Offer(Bottle(2000, BEER, 2000), 2) for _ in range(3))
+    app = ShopApp()
+    async with app.run_test(size=(60, 20)) as pilot:
+        await start(app, pilot, Customer("大爷", "收不收?", offers=goods))
+        app.shop.table = [Bottle(750), Bottle(750), Bottle(2000)]
+        app.shop.starred = list(goods)
+        await deal(pilot)
+        rows = above(app).splitlines()
+        assert app.shop.note.count("啤酒") == 3 and app.rows_of(app.shop.note) == 2, app.shop.note
+        assert "第 1 天" in rows[0] and "啤酒" in rows[1] and "谢了" in above(app) and "桌面" in above(app), rows
 
 
 async def test_random_input_never_breaks() -> None:

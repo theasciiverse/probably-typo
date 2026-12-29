@@ -168,6 +168,8 @@ class ShopApp(App):
     #left {{ width: {WIDTH}; height: 100%; }}
     #side {{ width: {SIDE_WIDTH}; height: 100%; margin-left: 2; padding: 0 1; content-align: left middle; }}
     .-narrow #side {{ display: none; }}
+    .-narrow.-panel #left {{ display: none; }}
+    .-narrow.-panel #side {{ display: block; width: {WIDTH}; margin-left: 0; }}
     #above, #below {{ width: {WIDTH}; height: 1fr; }}
     #above {{ align-vertical: bottom; }}
     #status {{ dock: top; color: {DIM}; padding: 0 1; }}
@@ -190,7 +192,7 @@ class ShopApp(App):
                     yield Static(id="status")
                     yield Static(id="note")
                     yield Static(id="talk")
-                    yield Rows(reserved=5, id="upper")  # 状态, 提示各一行,对话三行
+                    yield Rows(reserved=5, id="upper")  # 状态, 提示各一行,对话三行;draw 按实际行数改
                 yield Static(id="box")
                 with Vertical(id="below"):
                     yield Rows(id="results")
@@ -232,7 +234,7 @@ class ShopApp(App):
 
     def on_side_key(self, key: str) -> bool:
         if key == "right":
-            self.side_active = self.size.width >= SPLIT_WIDTH
+            self.side_active = True  # 窄窗口里说明栏换到左边的位置上
         elif key == "left":
             self.leave_side()
         elif self.side_active and key in ("up", "down"):
@@ -244,10 +246,12 @@ class ShopApp(App):
 
     def draw(self) -> None:
         shop = self.shop
+        self.screen.set_class(self.side_active, "-panel")
         count = sum(shop.stock.values()) + len(shop.gear) + len(shop.table)
-        self.query_one("#status", Static).update(
-            tr("第 {day} 天   {money}   库存 {count} 件").format(day=shop.day, money=credits(shop.money), count=count)
-        )
+        status = tr("第 {day} 天   {money}   库存 {count} 件").format(day=shop.day, money=credits(shop.money), count=count)
+        if self.size.width < SPLIT_WIDTH:
+            status = pad(status, WIDTH - 2 - cell_len(tr("→ 说明"))) + tr("→ 说明")
+        self.query_one("#status", Static).update(status)
         self.query_one("#note", Static).update(Text(shop.note))
 
         talk = Text()
@@ -258,7 +262,9 @@ class ShopApp(App):
             talk.append(tr("没有客人,可以摆弄桌上的东西." if shop.is_open else "打烊了."), style=DIM)
         self.query_one("#talk", Static).update(talk)
 
-        self.query_one("#upper", Rows).show(upper_lines(shop))
+        upper = self.query_one("#upper", Rows)
+        upper.reserved = 2 + self.rows_of(shop.note) + self.rows_of(talk.plain)  # 状态和空行各一行
+        upper.show(upper_lines(shop))
 
         box = Text(shop.query, style=INK)
         box.append(" ", style=f"on {INK}")
@@ -267,6 +273,10 @@ class ShopApp(App):
         self.query_one("#results", Rows).show(lower_lines(shop))
         self.draw_side()
 
+    def rows_of(self, text: str) -> int:
+        """提示和对话实际占几行:一次收下好几件时,一行写不完."""
+        return len(Text(text).wrap(self.console, WIDTH - 2))
+
     def draw_side(self) -> None:
         side = Text()
         for i, (name, _) in enumerate(PAGES):
@@ -274,6 +284,8 @@ class ShopApp(App):
             side.append(f"{mark} {tr(name)}\n", style=ACCENT if i == self.page else DIM)
         side.append("\n")
         side.append(PAGES[self.page][1](self.shop), style=INK)
+        if self.size.width < SPLIT_WIDTH:
+            side.append("\n\n" + tr("← 回到铺子"), style=DIM)
         self.query_one("#side", Static).update(side)
 
 

@@ -141,9 +141,11 @@ ENGLISH = {
     "桌面": "On the table",
     "没有这个东西": "Nothing by that name",
     "{liquid}  容量 {capacity}ml": "holds {capacity}ml",
-    "空瓶  容量 {capacity}ml": "empty, holds {capacity}ml",
+    "空瓶  容量 {capacity}ml": "empty, {capacity}ml",
     "{name}  enter 熔炼": "Enter: smelt",
     "  ↓ 还有 {rest} 行": "  ↓ {rest} more",
+    "→ 说明": "→ help",  # these two are ours in Chinese, too
+    "← 回到铺子": "← back to the shop",
     # the panel on the right: goods
     "熔炉的能源,一节配一块矿石.": "Powers the furnace: one battery for each piece of ore.",
     "当天卖得快的主食.": "Everybody eats it, and it sells fast.",
